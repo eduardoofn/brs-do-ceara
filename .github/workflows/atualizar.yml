@@ -1,0 +1,42 @@
+name: Atualizar dados da PRF
+
+on:
+  schedule:
+    - cron: "17 12 5 * *"   # todo dia 5, por volta das 9h de Fortaleza
+  workflow_dispatch:         # botão "Run workflow" para rodar na hora
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Guarda os arquivos já baixados entre uma execução e outra
+        uses: actions/cache@v4
+        with:
+          path: prf
+          key: prf-${{ github.run_id }}
+          restore-keys: prf-
+
+      - name: Instala dependências
+        run: pip install -r requirements.txt
+
+      - name: Baixa os arquivos da PRF (os 2 anos mais recentes são sempre rebaixados)
+        run: python baixar_prf.py --saida prf
+
+      - name: Gera o dados.json
+        run: python prf_pipeline.py --entrada prf --saida dados.json
+
+      - name: Publica se algo mudou
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add dados.json
+          git diff --cached --quiet || (git commit -m "Atualiza dados da PRF ($(date +%Y-%m))" && git push)
